@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM Академія Руху 2.0</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+.cell-free { background:#e5e7eb; }
+.cell-group { background:#c084fc; color:white; }
+.cell-indiv { background:#fde047; }
+.cell-canceled { background:#ef4444 !important; color:white; text-decoration:line-through; }
+</style>
+</head>
+
+<body class="bg-gray-100">
+
+<div class="p-3 max-w-6xl mx-auto">
+
+<!-- ДАТА -->
+<div class="bg-white p-3 rounded mb-3 shadow">
+<label class="font-bold">Вибір дати:</label>
+<input type="date" id="datePicker" class="border p-1" onchange="render()">
+</div>
+
+<!-- ТАБЛИЦЯ -->
+<div class="bg-white p-2 rounded shadow overflow-x-auto">
+<table class="w-full text-xs border">
+<thead id="thead"></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+</div>
+
+<!-- МОДАЛКА -->
+<div id="modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center">
+<div class="bg-white p-3 w-72 rounded">
+
+<input id="name" class="border w-full p-1 mb-2" placeholder="Відвідувач">
+
+<select id="type" class="border w-full p-1 mb-2">
+<option value="free">Вільно</option>
+<option value="group">Групове</option>
+<option value="indiv">Індивідуальне</option>
+</select>
+
+<button onclick="save()" class="bg-blue-500 text-white w-full p-1">Зберегти</button>
+
+</div>
+</div>
+
+<!-- ВІДМІНИ -->
+<div class="p-3 max-w-6xl mx-auto bg-white mt-3 rounded shadow">
+<h2 class="font-bold mb-2">Довгострокові відміни</h2>
+
+<input id="cName" placeholder="Ім'я" class="border p-1 mb-1 w-full">
+<input type="date" id="cFrom" class="border p-1 mb-1 w-full">
+<input type="date" id="cTo" class="border p-1 mb-1 w-full">
+
+<button onclick="addCancel()" class="bg-red-500 text-white p-1 w-full">Додати відміну</button>
+
+<div id="cancelList" class="mt-2"></div>
+</div>
+
+<script>
+let state = JSON.parse(localStorage.getItem("crm2")) || {
+trainers:["Олександр","Марія"],
+schedule:{},
+cancels:[]
+};
+
+let current = {};
+
+const hours = [];
+for(let i=7;i<=21;i++) hours.push(i+":00");
+
+function saveAll(){
+localStorage.setItem("crm2",JSON.stringify(state));
+}
+
+function getDate(){
+return datePicker.value;
+}
+
+function init(){
+datePicker.valueAsDate = new Date();
+render();
+}
+
+function render(){
+
+let date = getDate();
+if(!state.schedule[date]) state.schedule[date] = {};
+
+thead.innerHTML =
+"<tr><th>Час</th>" +
+state.trainers.map(t=>`<th>${t}</th>`).join("") +
+"</tr>";
+
+tbody.innerHTML="";
+
+hours.forEach(h=>{
+let tr=document.createElement("tr");
+
+tr.innerHTML=`<td>${h}</td>` +
+state.trainers.map(t=>{
+
+if(!state.schedule[date][h]) state.schedule[date][h]={};
+if(!state.schedule[date][h][t]){
+state.schedule[date][h][t]={events:[]};
+}
+
+let cell=state.schedule[date][h][t];
+
+let text=cell.events.map(e=>e.name).join(", ") || "—";
+let type=cell.events[0]?.type || "free";
+
+let canceled = state.cancels.some(c =>
+text.toLowerCase().includes(c.name.toLowerCase()) &&
+date >= c.from && date <= c.to
+);
+
+if(canceled) type="canceled";
+
+return `
+<td class="border p-2 cursor-pointer cell-${type}"
+onclick="openModal('${date}','${h}','${t}')">
+${text}
+</td>`;
+
+}).join("");
+
+tbody.appendChild(tr);
+});
+
+renderCancels();
+}
+
+function openModal(date,time,trainer){
+current={date,time,trainer};
+modal.classList.remove("hidden");
+}
+
+function save(){
+
+let cell = state.schedule[current.date][current.time][current.trainer];
+
+let n = name.value.trim();
+let t = type.value;
+
+if(!n) return;
+
+if(cell.events.find(e=>e.name===n)){
+modal.classList.add("hidden");
+return;
+}
+
+cell.events.push({name:n,type:t});
+
+saveAll();
+modal.classList.add("hidden");
+render();
+}
+
+function addCancel(){
+state.cancels.push({
+name:cName.value,
+from:cFrom.value,
+to:cTo.value
+});
+saveAll();
+render();
+}
+
+function renderCancels(){
+cancelList.innerHTML = state.cancels.map((c,i)=>
+`<div class="text-sm border-b py-1">
+${c.name} (${c.from} → ${c.to})
+</div>`
+).join("");
+}
+
+init();
+</script>
+
+</body>
+</html>
